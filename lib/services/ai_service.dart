@@ -10,8 +10,17 @@ class AiService {
   AiService._();
   static final AiService instance = AiService._();
 
-  /// Fast aur free-tier wala model. Agar kabhi band ho jaye to sirf ye naam badlo.
-  static const String modelName = 'gemini-3.8-flash';
+  /// Main model: tez, aur free tier pe 500 requests/din (3.8 Flash pe sirf 20).
+  static const String modelName = 'gemini-3.5-flash-lite';
+
+  /// Main model busy (503) ya us ki free limit khatam (429) ho to ye try hota hai.
+  /// Har model ki free limit alag hoti hai.
+  static const String fallbackModelName = 'gemini-3.8-flash';
+
+  /// Lite model pe thinking setting nahi bhejte (wo waise hi kam sochta hai).
+  static ThinkingConfig? _thinkingFor(String model) => model.contains('lite')
+      ? null
+      : ThinkingConfig.withThinkingLevel(ThinkingLevel.low);
 
   /// App Check ke saath. Har request ke liye naya (limited-use) token.
   FirebaseAI get _ai => FirebaseAI.googleAI(useLimitedUseAppCheckTokens: true);
@@ -119,20 +128,25 @@ Rules:
     required String mimeType,
     required String language,
   }) async {
-    final model = _ai.generativeModel(
-      model: modelName,
-      generationConfig: GenerationConfig(
-        responseMimeType: 'application/json',
-        responseSchema: _billSchema,
-      ),
-    );
-
-    final response = await model.generateContent([
+    final prompt = [
       Content.multi([
         TextPart(_analyzePrompt(language)),
         InlineDataPart(mimeType, imageBytes),
       ]),
-    ]);
+    ];
+
+    final response = await _withRetry((model) => _ai
+        .generativeModel(
+          model: model,
+          generationConfig: GenerationConfig(
+            responseMimeType: 'application/json',
+            responseSchema: _billSchema,
+            // Bill parhna "nikaalne" ka kaam hai, lamba sochne ki zaroorat nahi.
+            // Kam thinking = jaldi jawab = timeout (503) ka khatra kam.
+            thinkingConfig: _thinkingFor(model),
+          ),
+        )
+        .generateContent(prompt));
 
     final text = response.text;
     if (text == null || text.trim().isEmpty) {
@@ -158,6 +172,7 @@ Rules:
     final lang = languageNames[bill.language] ?? languageNames['roman'];
     final model = _ai.generativeModel(
       model: modelName,
+      generationConfig: GenerationConfig(thinkingConfig: _thinkingFor(modelName)),
       systemInstruction: Content.system('''
 You are "Bill Samjho", a friendly assistant for families in Karachi.
 The user is asking about this utility bill (JSON):
@@ -174,7 +189,15 @@ ${jsonEncode(bill.toJson())}
   }
 
   Future<String> ask(ChatSession chat, String question) async {
-    final response = await chat.sendMessage(Content.text(question));
+    GenerateContentResponse response;
+    try {
+      response = await chat.sendMessage(Content.text(question));
+    } catch (e) {
+      if (!_isBusy(e)) rethrow;
+      // Server busy: 2 second ruk kar ek dafa aur.
+      await Future<void>.delayed(const Duration(seconds: 2));
+      response = await chat.sendMessage(Content.text(question));
+    }
     final text = response.text?.trim();
     if (text == null || text.isEmpty) {
       throw const AiFailure('The AI sent an empty reply. Ask again.');
@@ -183,6 +206,40 @@ ${jsonEncode(bill.toJson())}
   }
 
   // ---------------- helpers ----------------
+
+  /// 503 / overloaded / timeout jaisi "thori der baad try karo" wali errors.
+  static bool _isBusy(Object e) {
+    final m = e.toString().toLowerCase();
+    return m.contains('503') ||
+        m.contains('unavailable') ||
+        m.contains('deadline') ||
+        m.contains('overloaded');
+  }
+
+  /// Free limit khatam (429 / quota).
+  static bool _isQuota(Object e) {
+    if (e is QuotaExceeded) return true;
+    final m = e.toString().toLowerCase();
+    return m.contains('429') ||
+        m.contains('quota') ||
+        m.contains('resource_exhausted');
+  }
+
+  /// Server busy ya limit khatam ho to khud doosre model pe koshish.
+  Future<T> _withRetry<T>(Future<T> Function(String model) run) async {
+    const attempts = [modelName, fallbackModelName];
+    for (var i = 0; i < attempts.length; i++) {
+      try {
+        return await run(attempts[i]);
+      } catch (e) {
+        final last = i == attempts.length - 1;
+        final busy = _isBusy(e);
+        if (last || !(busy || _isQuota(e))) rethrow;
+        if (busy) await Future<void>.delayed(const Duration(seconds: 2));
+      }
+    }
+    throw const AiFailure('The AI server is busy. Please try again.');
+  }
 
   static String _stripCodeFence(String s) {
     var t = s.trim();
@@ -197,13 +254,21 @@ ${jsonEncode(bill.toJson())}
   static String friendlyError(Object e) {
     if (e is AiFailure) return e.message;
     final msg = e.toString();
+    if (_isBusy(e)) {
+      return 'The AI server is busy right now. Wait a few seconds and tap '
+          '"Explain my bill" again.';
+    }
     if (msg.contains('App Check')) {
       return 'App Check blocked this request. Register your debug token in '
           'Firebase console (App Check → Apps → Manage debug tokens) and '
           'restart the app.';
     }
-    if (e is QuotaExceeded) {
-      return 'The free AI limit is used up for now. Try again in a minute.';
+    if (_isQuota(e)) {
+      if (msg.contains('PerDay') || msg.contains('per day')) {
+        return "Today's free AI limit is used up. It resets daily around "
+            '1 PM Pakistan time.';
+      }
+      return 'Too many requests in one minute. Wait a minute and try again.';
     }
     if (e is ServiceApiNotEnabled) {
       return 'Turn on AI Logic (Gemini Developer API) in Firebase console.';

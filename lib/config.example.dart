@@ -18,3 +18,16 @@ const String appCheckDebugToken = 'PASTE_DEBUG_TOKEN_HERE';
 bool get hasAppCheckDebugToken =>
     appCheckDebugToken.isNotEmpty &&
     appCheckDebugToken != 'PASTE_DEBUG_TOKEN_HERE';
+
+/// Release (live) builds ke App Check keys. Site keys public hoti hain, secret nahi.
+///
+/// Web: Google Cloud console → Security → reCAPTCHA → Create key → Platform: Web,
+///   domains: bill-samjho-a4354.web.app, bill-samjho-a4354.firebaseapp.com, localhost.
+///   Phir Firebase console → App Check → Apps → web app → reCAPTCHA Enterprise →
+///   ye site key paste → Save.
+const String recaptchaWebSiteKey = 'PASTE_WEB_SITE_KEY_HERE';
+
+/// Android: reCAPTCHA → Create key → Platform: Android, package: com.example.bill_samjho.
+/// Firebase console → App Check → android app → reCAPTCHA → key paste → Save.
+/// Khali chhor do to Play Integrity use hoga (sirf Play Store se install pe chalta hai).
+const String recaptchaAndroidSiteKey = '';

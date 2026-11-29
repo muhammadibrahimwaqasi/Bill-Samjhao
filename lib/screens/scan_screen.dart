@@ -44,8 +44,8 @@ class _ScanScreenState extends State<ScanScreen> {
     try {
       final file = await _picker.pickImage(
         source: source,
-        maxWidth: 2000, // bill ka text parhne ke liye kaafi, upload bhi halka
-        imageQuality: 85,
+        maxWidth: 1600, // bill ka text parhne ke liye kaafi, upload bhi halka
+        imageQuality: 80,
       );
       if (file == null) return; // user ne cancel kar diya
       final bytes = await file.readAsBytes();

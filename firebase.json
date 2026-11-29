@@ -1,1 +1,8 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"bill-samjho-a4354","appId":"1:188778165374:android:d7c8976fc53da87ba9142f","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"bill-samjho-a4354","configurations":{"android":"1:188778165374:android:d7c8976fc53da87ba9142f","ios":"1:188778165374:ios:0e8da9482d2f6ee6a9142f","web":"1:188778165374:web:4c5ab5a73f973bd9a9142f"}}}}}}
+{
+  "hosting": {
+    "public": "build/web",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [{ "source": "**", "destination": "/index.html" }]
+  },
+  "flutter": {"platforms":{"android":{"default":{"projectId":"bill-samjho-a4354","appId":"1:188778165374:android:d7c8976fc53da87ba9142f","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"bill-samjho-a4354","configurations":{"android":"1:188778165374:android:d7c8976fc53da87ba9142f","ios":"1:188778165374:ios:0e8da9482d2f6ee6a9142f","web":"1:188778165374:web:4c5ab5a73f973bd9a9142f"}}}}}
+}

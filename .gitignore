@@ -55,3 +55,4 @@ update
 *.zip
 .env.local
 error handling.txt
+.firebase/

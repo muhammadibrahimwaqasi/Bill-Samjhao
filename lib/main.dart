@@ -1,5 +1,6 @@
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'config.dart';
@@ -12,13 +13,23 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   // Firebase AI Logic sirf App Check wali requests qabool karta hai.
-  // Lab/demo ke liye debug provider (token: lib/config.dart).
-  // Play Store release ke liye: AndroidPlayIntegrityProvider + web pe reCAPTCHA.
-  final token = hasAppCheckDebugToken ? appCheckDebugToken : null;
-  await FirebaseAppCheck.instance.activate(
-    providerAndroid: AndroidDebugProvider(debugToken: token),
-    providerWeb: WebDebugProvider(debugToken: token),
-  );
+  // Debug build: debug token (lib/config.dart).
+  // Release build: web pe reCAPTCHA Enterprise, Android pe reCAPTCHA
+  // (agar key di ho) warna Play Integrity.
+  if (kReleaseMode) {
+    await FirebaseAppCheck.instance.activate(
+      providerWeb: ReCaptchaEnterpriseProvider(recaptchaWebSiteKey),
+      providerAndroid: recaptchaAndroidSiteKey.isNotEmpty
+          ? AndroidReCaptchaProvider(recaptchaAndroidSiteKey)
+          : const AndroidPlayIntegrityProvider(),
+    );
+  } else {
+    final token = hasAppCheckDebugToken ? appCheckDebugToken : null;
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: AndroidDebugProvider(debugToken: token),
+      providerWeb: WebDebugProvider(debugToken: token),
+    );
+  }
 
   runApp(const BillSamjhoApp());
 }
