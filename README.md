@@ -21,24 +21,25 @@ App ka UI English mein hai; AI ki explanation ki zabaan scan screen pe chuni jaa
 
 ### 0. Zaroori cheezein
 ```bash
-flutter upgrade                       # Flutter 3.44 ya naya chahiye
+flutter upgrade                       # Flutter 3.44 ya naya (3.50 pe test kiya)
 npm install -g firebase-tools         # Firebase CLI
 firebase login
 dart pub global activate flutterfire_cli
 ```
 
-### 1. Android/iOS folders banao
-Zip extract karo, phir folder ke andar:
+### 1. Code download karo
 ```bash
-cd bill_samjho
-flutter create . --project-name bill_samjho --org com.billsamjho --platforms android,ios
+git clone https://github.com/muhammadibrahimwaqasi/Bill-Samjhao.git
+cd Bill-Samjhao
 ```
-> Ye sirf missing files banata hai. `lib/` wali files ko nahi chhedta.
+> `android/`, `ios/` aur `web/` folders repo mein shamil hain, `flutter create` ki zaroorat nahi.
 
-### 2. Packages
+### 2. Packages aur config file
 ```bash
 flutter pub get
+cp lib/config.example.dart lib/config.dart     # Windows cmd: copy lib\config.example.dart lib\config.dart
 ```
+> `lib/config.dart` git mein nahi hai (us mein secret token jaata hai). Is ke baghair app compile nahi hogi.
 
 ### 3. Firebase project
 [console.firebase.google.com](https://console.firebase.google.com) pe naya project banao (free Spark plan chalega), phir:
@@ -51,8 +52,9 @@ flutter pub get
 ```bash
 flutterfire configure
 ```
-Apna project chuno, platforms mein Android (aur iOS agar chahiye) select karo.
+Apna project chuno, platforms mein Android, Web (aur iOS agar chahiye) select karo.
 Ye `lib/firebase_options.dart` aur `google-services.json` khud bana dega.
+> Repo mein jo `firebase_options.dart` hai wo original project ka hai. Apne Firebase project ke liye ye step zaroor chalao, wo file overwrite ho jaayegi.
 
 ### 5. App Check (zaroori — iske bina AI "App Check token is invalid" deta hai)
 Nov 2026 se Firebase AI Logic sirf App Check wali requests leta hai. Lab/demo ke liye **debug token**:
@@ -62,7 +64,7 @@ Nov 2026 se Firebase AI Logic sirf App Check wali requests leta hai. Lab/demo ke
 3. **android app** ki row pe bhi yahi karo, lekin *Generate* ki jagah **wahi token paste** karo.
 4. `lib/config.dart` mein `PASTE_DEBUG_TOKEN_HERE` ki jagah token paste karo.
 
-> Token secret hai — project public GitHub pe daalo to `config.dart` se hata dena.
+> Token secret hai. `config.dart` `.gitignore` mein hai, is liye GitHub pe nahi jaata. Placeholder chhor do to app khud ek token bana kar print karti hai (Chrome: F12 → Console), wo console mein register kar do.
 
 ### 6. Chalao
 ```bash
@@ -85,7 +87,8 @@ flutter run               # Android phone/emulator
 ```
 lib/
 ├── main.dart                    Firebase + App Check init
-├── config.dart                  App Check debug token
+├── config.dart                  App Check debug token (git mein nahi)
+├── config.example.dart          config.dart ka template
 ├── theme/app_theme.dart         Colors, fonts, Panel/Section/AiText widgets
 ├── models/bill.dart             Bill ka data model (fromJson / toJson)
 ├── services/
@@ -93,7 +96,7 @@ lib/
 │   └── bill_repository.dart     Firestore save/load/delete + anonymous login
 ├── screens/
 │   ├── home_screen.dart         Saved bills + kharche ka chart
-│   ├── scan_screen.dart         Camera/gallery + zabaan + "AI se Samjhao"
+│   ├── scan_screen.dart         Camera/gallery + zabaan + "Explain my bill"
 │   ├── bill_detail_screen.dart  Result: amount, kyun, charges, tips, chart
 │   └── chat_screen.dart         AI se sawal-jawab
 ├── widgets/bar_trend_chart.dart fl_chart bar chart
@@ -114,7 +117,7 @@ Tests chalane ke liye: `flutter test` (is ke liye Firebase ki zaroorat nahi)
 4. **Context ke saath chat:** Bill ka JSON *system instruction* mein jaata hai, is liye chat ko pata hota hai ke kis bill ki baat ho rahi hai.
 5. **Security:** Anonymous Auth + Firestore rules, taake har user sirf apna data dekh sake (`users/{uid}/bills`). AI requests **App Check** (limited-use tokens) se protected hain, taake koi aur hamari Gemini quota churi na kar sake.
 6. **API key app mein nahi:** Firebase AI Logic proxy ka kaam karta hai, is liye Gemini ki key code mein nahi likhni parti.
-7. **Error handling:** Quota khatam ho, internet na ho, ya photo bill na ho, har case mein user ko Roman Urdu mein saaf message milta hai.
+7. **Error handling:** Quota khatam ho, internet na ho, ya photo bill na ho, har case mein user ko English mein saaf message milta hai.
 
 ### Aage kya add ho sakta hai
 - Local push notification se reminder (`flutter_local_notifications`)
@@ -127,6 +130,7 @@ Tests chalane ke liye: `flutter test` (is ke liye Firebase ki zaroorat nahi)
 
 | Masla | Hal |
 |---|---|
+| `config.dart` not found / `appCheckDebugToken` undefined | Step 2: `config.example.dart` ko `config.dart` mein copy karo |
 | `Firebase abhi configure nahi hua` | Step 4 (`flutterfire configure`) chalao |
 | "App Check blocked this request" / `App Check token is invalid` | Step 5 dobara dekho: token dono apps (web + android) pe add hai? `config.dart` mein paste hai? App restart karo |
 | "AI Logic enable karo" wala error | Console → AI Logic → Gemini Developer API |
