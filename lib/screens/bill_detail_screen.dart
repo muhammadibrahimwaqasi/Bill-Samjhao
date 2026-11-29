@@ -5,6 +5,7 @@ import '../models/bill.dart';
 import '../services/bill_repository.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
+import '../utils/reminder.dart';
 import '../widgets/bar_trend_chart.dart';
 import '../widgets/due_meter.dart';
 import 'chat_screen.dart';
@@ -81,13 +82,22 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
     if (!ok && mounted) _toast('Could not open the link');
   }
 
+  Future<void> _remind() async {
+    try {
+      final ok = await addBillReminder(_bill);
+      if (!ok && mounted) _toast('Could not open a calendar app');
+    } catch (_) {
+      if (mounted) _toast('Could not open a calendar app');
+    }
+  }
+
   void _openChat() => Navigator.of(context)
       .push(MaterialPageRoute(builder: (_) => ChatScreen(bill: _bill)));
 
   @override
   Widget build(BuildContext context) {
     final b = _bill;
-    final reminder = calendarReminderUri(b);
+    final canRemind = reminderPlan(b) != null;
 
     return Scaffold(
       appBar: AppBar(
@@ -131,7 +141,7 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
                     _Action(
                       icon: Icons.alarm_add_rounded,
                       label: 'Remind me',
-                      onTap: reminder == null ? null : () => _open(reminder),
+                      onTap: canRemind ? _remind : null,
                     ),
                     _Action(
                       icon: Icons.ios_share_rounded,

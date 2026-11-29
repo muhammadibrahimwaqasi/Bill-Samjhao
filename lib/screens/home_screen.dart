@@ -108,18 +108,30 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 12, 4, 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            Text('Bill Samjho',
-                style: AppText.font(
-                    size: 30,
-                    weight: FontWeight.w800,
-                    color: AppColors.ink,
-                    letterSpacing: -0.8)),
-            const SizedBox(height: 2),
-            Text('Your utility bills, in plain words.',
-                style: AppText.font(size: 15, color: AppColors.muted)),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.asset('assets/brand/app_icon.png',
+                  width: 52, height: 52),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Bill Samjho',
+                      style: AppText.font(
+                          size: 28,
+                          weight: FontWeight.w800,
+                          color: AppColors.ink,
+                          letterSpacing: -0.8,
+                          height: 1.1)),
+                  Text('Your utility bills, in plain words.',
+                      style: AppText.font(size: 14, color: AppColors.muted)),
+                ],
+              ),
+            ),
           ],
         ),
       );

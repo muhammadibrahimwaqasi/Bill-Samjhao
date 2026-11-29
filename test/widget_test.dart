@@ -1,5 +1,6 @@
 import 'package:bill_samjho/models/bill.dart';
 import 'package:bill_samjho/utils/format.dart';
+import 'package:bill_samjho/utils/reminder.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -70,5 +71,34 @@ void main() {
     expect(formatMonth('2026-11'), 'Nov 2026');
     expect(formatDate('2026-12-15'), '15 Dec 2026');
     expect(formatMonth('garbage'), 'garbage');
+  });
+
+  group('reminderPlan', () {
+    Bill billDue(String date) =>
+        Bill.fromJson({'isBill': true, 'company': 'K-Electric', 'dueDate': date});
+
+    test('last date se ek din pehle subah 10 baje', () {
+      final plan = reminderPlan(billDue('2026-12-15'),
+          now: DateTime(2026, 12, 1, 9))!;
+      expect(plan.start, DateTime(2026, 12, 14, 10));
+      expect(plan.end, DateTime(2026, 12, 14, 10, 30));
+      expect(plan.title, contains('K-Electric'));
+    });
+
+    test('ek din pehle wala waqt guzar gaya ho to agle ghante', () {
+      final plan = reminderPlan(billDue('2026-12-15'),
+          now: DateTime(2026, 12, 15, 9, 10))!;
+      expect(plan.start, DateTime(2026, 12, 15, 10));
+    });
+
+    test('last date guzar gayi ho to koi reminder nahi', () {
+      expect(
+          reminderPlan(billDue('2026-12-15'), now: DateTime(2026, 12, 16, 8)),
+          isNull);
+    });
+
+    test('due date na ho to koi reminder nahi', () {
+      expect(reminderPlan(Bill.fromJson({'isBill': true})), isNull);
+    });
   });
 }

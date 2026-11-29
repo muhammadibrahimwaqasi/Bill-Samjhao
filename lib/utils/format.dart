@@ -104,24 +104,6 @@ IconData billIcon(String type) => switch (type) {
 TextDirection textDirFor(String language) =>
     language == 'urdu' ? TextDirection.rtl : TextDirection.ltr;
 
-/// Google Calendar mein reminder: last date se ek din pehle ka event.
-Uri? calendarReminderUri(Bill bill) {
-  final due = parseDate(bill.dueDate);
-  if (due == null) return null;
-  final day = due.subtract(const Duration(days: 1));
-  String ymd(DateTime d) => '${d.year.toString().padLeft(4, '0')}'
-      '${d.month.toString().padLeft(2, '0')}'
-      '${d.day.toString().padLeft(2, '0')}';
-  return Uri.https('calendar.google.com', '/calendar/render', {
-    'action': 'TEMPLATE',
-    'text': 'Pay ${bill.company} bill (${formatRs(bill.amountDue)})',
-    'dates': '${ymd(day)}/${ymd(day.add(const Duration(days: 1)))}',
-    'details': 'Due date: ${formatDate(bill.dueDate)}. '
-        'After due date: ${formatRs(bill.amountAfterDueDate)}. '
-        '(Reminder from Bill Samjho)',
-  });
-}
-
 /// WhatsApp pe ghar walon ko bill ki summary bhejne ke liye.
 Uri whatsappShareUri(Bill bill) {
   final text = StringBuffer()

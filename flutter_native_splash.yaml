@@ -1,0 +1,12 @@
+# Splash screen. Chalane ke liye: dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#102A43"
+  image: assets/brand/splash_logo.png
+  android: true
+  ios: true
+  web: true
+
+  # Android 12+ ka splash alag hota hai (logo ek circle mein dikhta hai)
+  android_12:
+    color: "#102A43"
+    image: assets/brand/splash_android12.png
