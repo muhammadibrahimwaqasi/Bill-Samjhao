@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "188778165374",
+    "project_id": "bill-samjho-a4354",
+    "storage_bucket": "bill-samjho-a4354.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:188778165374:android:d7c8976fc53da87ba9142f",
+        "android_client_info": {
+          "package_name": "com.example.bill_samjho"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCPlHWOXMDFtRuDINSdNie8-TjQKJ7Hz1I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

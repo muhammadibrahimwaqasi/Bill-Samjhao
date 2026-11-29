@@ -1,0 +1,30 @@
+name: bill_samjho
+description: "Bill Samjho - AI se bijli/gas ka bill samjho (Flutter + Gemini + Firestore)."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Firebase
+  firebase_core: ^5.0.0
+  firebase_ai: ^5.0.0
+  firebase_auth: ^7.0.0
+  cloud_firestore: ^7.0.0
+  # Camera / gallery
+  image_picker: ^1.2.0
+  # Chart
+  fl_chart: ^1.1.0
+  # Google Calendar reminder + WhatsApp share
+  url_launcher: ^6.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
