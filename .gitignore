@@ -47,3 +47,11 @@ app.*.map.json
 # Extra
 **/build/
 .kotlin/
+
+# Secrets / local files
+lib/config.dart
+token
+update
+*.zip
+.env.local
+error handling.txt

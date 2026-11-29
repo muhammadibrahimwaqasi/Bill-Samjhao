@@ -1,9 +1,10 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
 import '../utils/format.dart';
 
-/// Mahine-war bar chart (units ya rupees). Aakhri bar (current month) highlight.
+/// Mahine-war bar chart (units ya rupees). Aakhri bar (current month) gehri.
 class BarTrendChart extends StatelessWidget {
   final List<String> labels; // YYYY-MM
   final List<double> values;
@@ -18,7 +19,6 @@ class BarTrendChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final maxValue = values.fold<double>(0, (a, b) => b > a ? b : a);
 
     return SizedBox(
@@ -47,7 +47,8 @@ class BarTrendChart extends StatelessWidget {
                     child: Text(
                       formatMonth(labels[i], short: true),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 10, height: 1.1),
+                      style: AppText.font(
+                          size: 10, height: 1.1, color: AppColors.muted),
                     ),
                   );
                 },
@@ -56,14 +57,12 @@ class BarTrendChart extends StatelessWidget {
           ),
           barTouchData: BarTouchData(
             touchTooltipData: BarTouchTooltipData(
-              getTooltipColor: (_) => scheme.inverseSurface,
+              getTooltipColor: (_) => AppColors.ink,
               getTooltipItem: (group, groupIndex, rod, rodIndex) =>
                   BarTooltipItem(
                 valueText(rod.toY),
-                TextStyle(
-                  color: scheme.onInverseSurface,
-                  fontWeight: FontWeight.bold,
-                ),
+                AppText.font(
+                    size: 13, weight: FontWeight.w700, color: Colors.white),
               ),
             ),
           ),
@@ -77,8 +76,8 @@ class BarTrendChart extends StatelessWidget {
                     width: values.length > 8 ? 10 : 16,
                     borderRadius: BorderRadius.circular(4),
                     color: i == values.length - 1
-                        ? scheme.primary
-                        : scheme.primary.withValues(alpha: 0.35),
+                        ? AppColors.ink
+                        : const Color(0xFFBCCCDC),
                   ),
                 ],
               ),

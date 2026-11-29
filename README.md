@@ -1,7 +1,8 @@
 # Bill Samjho 📄⚡
 
 K-Electric, SSGC ya kisi bhi utility bill ki **photo lo**, aur AI (Gemini) usay
-**Roman Urdu / اردو / English** mein aasan zabaan mein samjha deta hai:
+**English / Roman Urdu / اردو** mein aasan zabaan mein samjha deta hai.
+App ka UI English mein hai; AI ki explanation ki zabaan scan screen pe chuni jaati hai.
 
 - Kitna amount hai, last date kab hai, aur kitne din baqi hain
 - **Bill itna kyun aaya?** (units, slab, FPA, taxes, arrears)
@@ -12,7 +13,7 @@ K-Electric, SSGC ya kisi bhi utility bill ki **photo lo**, aur AI (Gemini) usay
 - Google Calendar mein **reminder** aur **WhatsApp** pe share
 - Firestore mein history, aur home screen pe bijli ke kharche ka chart
 
-**Stack:** Flutter, Firebase AI Logic (`firebase_ai` + Gemini), Cloud Firestore, Firebase Anonymous Auth
+**Stack:** Flutter, Firebase AI Logic (`firebase_ai` + Gemini), Firebase App Check, Cloud Firestore, Firebase Anonymous Auth, Google Fonts
 
 ---
 
@@ -53,9 +54,20 @@ flutterfire configure
 Apna project chuno, platforms mein Android (aur iOS agar chahiye) select karo.
 Ye `lib/firebase_options.dart` aur `google-services.json` khud bana dega.
 
-### 5. Chalao
+### 5. App Check (zaroori — iske bina AI "App Check token is invalid" deta hai)
+Nov 2026 se Firebase AI Logic sirf App Check wali requests leta hai. Lab/demo ke liye **debug token**:
+
+1. Firebase console → **App Check** → **Apps** tab
+2. **web app** ki row → ⋮ → **Manage debug tokens** → **Add debug token** → **Generate token** → naam `dev` → **Save**. Token copy kar lo.
+3. **android app** ki row pe bhi yahi karo, lekin *Generate* ki jagah **wahi token paste** karo.
+4. `lib/config.dart` mein `PASTE_DEBUG_TOKEN_HERE` ki jagah token paste karo.
+
+> Token secret hai — project public GitHub pe daalo to `config.dart` se hata dena.
+
+### 6. Chalao
 ```bash
-flutter run
+flutter run -d chrome     # web
+flutter run               # Android phone/emulator
 ```
 
 **iOS pe chalana hai?** `ios/Runner/Info.plist` mein ye do keys add karo, warna camera nahi khulega:
@@ -72,7 +84,9 @@ flutter run
 
 ```
 lib/
-├── main.dart                    Firebase init + theme
+├── main.dart                    Firebase + App Check init
+├── config.dart                  App Check debug token
+├── theme/app_theme.dart         Colors, fonts, Panel/Section/AiText widgets
 ├── models/bill.dart             Bill ka data model (fromJson / toJson)
 ├── services/
 │   ├── ai_service.dart          Gemini: photo → JSON, aur bill chat
@@ -83,6 +97,7 @@ lib/
 │   ├── bill_detail_screen.dart  Result: amount, kyun, charges, tips, chart
 │   └── chat_screen.dart         AI se sawal-jawab
 ├── widgets/bar_trend_chart.dart fl_chart bar chart
+├── widgets/due_meter.dart       Last date ka "fuse" meter
 └── utils/format.dart            Rs format, dates, Calendar/WhatsApp links
 test/widget_test.dart            Model + formatting ke unit tests
 ```
@@ -97,7 +112,7 @@ Tests chalane ke liye: `flutter test` (is ke liye Firebase ki zaroorat nahi)
 2. **Structured output:** `responseSchema` se AI ko majboor kiya ke wo sirf fixed JSON shape mein jawab de, is liye app usay seedha model class mein parse kar leti hai (`ai_service.dart`).
 3. **Hallucination se bachao:** Prompt mein likha hai ke number invent nahi karna, aur jo nazar na aaye wo `null` ho. App bhi user ko warning deti hai ke asal bill check karein.
 4. **Context ke saath chat:** Bill ka JSON *system instruction* mein jaata hai, is liye chat ko pata hota hai ke kis bill ki baat ho rahi hai.
-5. **Security:** Anonymous Auth + Firestore rules, taake har user sirf apna data dekh sake (`users/{uid}/bills`).
+5. **Security:** Anonymous Auth + Firestore rules, taake har user sirf apna data dekh sake (`users/{uid}/bills`). AI requests **App Check** (limited-use tokens) se protected hain, taake koi aur hamari Gemini quota churi na kar sake.
 6. **API key app mein nahi:** Firebase AI Logic proxy ka kaam karta hai, is liye Gemini ki key code mein nahi likhni parti.
 7. **Error handling:** Quota khatam ho, internet na ho, ya photo bill na ho, har case mein user ko Roman Urdu mein saaf message milta hai.
 
@@ -113,6 +128,7 @@ Tests chalane ke liye: `flutter test` (is ke liye Firebase ki zaroorat nahi)
 | Masla | Hal |
 |---|---|
 | `Firebase abhi configure nahi hua` | Step 4 (`flutterfire configure`) chalao |
+| "App Check blocked this request" / `App Check token is invalid` | Step 5 dobara dekho: token dono apps (web + android) pe add hai? `config.dart` mein paste hai? App restart karo |
 | "AI Logic enable karo" wala error | Console → AI Logic → Gemini Developer API |
 | "Login nahi ho saka" | Authentication mein Anonymous ON karo, internet check karo |
 | `PERMISSION_DENIED` (Firestore) | `firestore.rules` publish karo |

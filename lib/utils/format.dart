@@ -7,6 +7,11 @@ const _months = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
+const _monthsLong = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
 /// 12345.6 -> "Rs 12,346"
 String formatRs(double? value) {
   if (value == null) return '—';
@@ -38,20 +43,20 @@ String formatDate(String? ymd) {
   return '${d.day} ${_months[d.month - 1]} ${d.year}';
 }
 
-/// "2026-11" -> "Nov 2026" (short: "Nov")
-String formatMonth(String? ym, {bool short = false}) {
+/// "2026-11" -> "Nov 2026" | long: "November 2026" | short: "Nov\n26" (chart)
+String formatMonth(String? ym, {bool short = false, bool long = false}) {
   if (ym == null) return '';
   final parts = ym.split('-');
   if (parts.length < 2) return ym;
   final year = int.tryParse(parts[0]);
   final month = int.tryParse(parts[1]);
   if (year == null || month == null || month < 1 || month > 12) return ym;
-  final name = _months[month - 1];
-  if (!short) return '$name $year';
-  return '$name\n${year.toString().substring(2)}';
+  if (short) return '${_months[month - 1]}\n${year.toString().substring(2)}';
+  if (long) return '${_monthsLong[month - 1]} $year';
+  return '${_months[month - 1]} $year';
 }
 
-/// Last date mein kitne din baqi hain (aaj = 0). Date na ho to null.
+/// Last date mein kitne din baqi hain (aaj = 0, guzar gayi = negative).
 int? daysLeft(String? ymd) {
   final d = parseDate(ymd);
   if (d == null) return null;
@@ -62,19 +67,37 @@ int? daysLeft(String? ymd) {
 
 String dueText(String? ymd) {
   final days = daysLeft(ymd);
-  if (days == null) return '';
-  if (days < 0) return 'Last date guzar chuki hai!';
-  if (days == 0) return 'Aaj last date hai!';
-  if (days == 1) return 'Kal last date hai';
-  return '$days din baqi';
+  if (days == null) return 'No due date found';
+  if (days < 0) {
+    return 'Overdue by ${-days} ${-days == 1 ? 'day' : 'days'}';
+  }
+  if (days == 0) return 'Due today';
+  if (days == 1) return 'Due tomorrow';
+  return '$days days left';
 }
 
+/// Due-date meter ke liye 0..1 — 30 din ka billing cycle maan kar.
+double dueProgress(String? ymd) {
+  final days = daysLeft(ymd);
+  if (days == null) return 0;
+  if (days <= 0) return 1;
+  return (1 - days / 30).clamp(0.05, 1.0).toDouble();
+}
+
+String billTypeLabel(String type) => switch (type) {
+      'electricity' => 'Electricity',
+      'gas' => 'Gas',
+      'water' => 'Water',
+      'internet' => 'Internet',
+      _ => 'Utility',
+    };
+
 IconData billIcon(String type) => switch (type) {
-      'electricity' => Icons.bolt,
-      'gas' => Icons.local_fire_department,
-      'water' => Icons.water_drop,
-      'internet' => Icons.wifi,
-      _ => Icons.receipt_long,
+      'electricity' => Icons.bolt_rounded,
+      'gas' => Icons.local_fire_department_rounded,
+      'water' => Icons.water_drop_rounded,
+      'internet' => Icons.wifi_rounded,
+      _ => Icons.receipt_long_rounded,
     };
 
 /// Urdu script ho to text right-to-left dikhana hai.
@@ -91,23 +114,23 @@ Uri? calendarReminderUri(Bill bill) {
       '${d.day.toString().padLeft(2, '0')}';
   return Uri.https('calendar.google.com', '/calendar/render', {
     'action': 'TEMPLATE',
-    'text': '${bill.company} bill - kal last date (${formatRs(bill.amountDue)})',
+    'text': 'Pay ${bill.company} bill (${formatRs(bill.amountDue)})',
     'dates': '${ymd(day)}/${ymd(day.add(const Duration(days: 1)))}',
-    'details': 'Bill Samjho reminder: ${bill.company} ka bill '
-        '${formatDate(bill.dueDate)} tak jama karwana hai. '
-        'Baad mein: ${formatRs(bill.amountAfterDueDate)}',
+    'details': 'Due date: ${formatDate(bill.dueDate)}. '
+        'After due date: ${formatRs(bill.amountAfterDueDate)}. '
+        '(Reminder from Bill Samjho)',
   });
 }
 
 /// WhatsApp pe ghar walon ko bill ki summary bhejne ke liye.
 Uri whatsappShareUri(Bill bill) {
   final text = StringBuffer()
-    ..writeln('*${bill.company} bill* ${formatMonth(bill.billMonth)}')
+    ..writeln('*${bill.company} bill, ${formatMonth(bill.billMonth, long: true)}*')
     ..writeln('Amount: ${formatRs(bill.amountDue)}')
-    ..writeln('Last date: ${formatDate(bill.dueDate)}')
+    ..writeln('Due date: ${formatDate(bill.dueDate)}')
     ..writeln()
     ..writeln(bill.summary)
     ..writeln()
-    ..write('— Bill Samjho app');
+    ..write('Sent from Bill Samjho');
   return Uri.https('wa.me', '/', {'text': text.toString()});
 }

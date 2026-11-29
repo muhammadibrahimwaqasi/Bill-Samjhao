@@ -13,6 +13,9 @@ class AiService {
   /// Fast aur free-tier wala model. Agar kabhi band ho jaye to sirf ye naam badlo.
   static const String modelName = 'gemini-3.8-flash';
 
+  /// App Check ke saath. Har request ke liye naya (limited-use) token.
+  FirebaseAI get _ai => FirebaseAI.googleAI(useLimitedUseAppCheckTokens: true);
+
   static const Map<String, String> languageNames = {
     'roman': 'Roman Urdu (Urdu written in English letters, e.g. '
         '"Is mahine aapka bill zyada aaya kyunke units barh gaye")',
@@ -116,7 +119,7 @@ Rules:
     required String mimeType,
     required String language,
   }) async {
-    final model = FirebaseAI.googleAI().generativeModel(
+    final model = _ai.generativeModel(
       model: modelName,
       generationConfig: GenerationConfig(
         responseMimeType: 'application/json',
@@ -133,7 +136,7 @@ Rules:
 
     final text = response.text;
     if (text == null || text.trim().isEmpty) {
-      throw const AiFailure('AI ne koi jawab nahi diya. Dobara try karo.');
+      throw const AiFailure('The AI sent an empty reply. Please try again.');
     }
     Object? decoded;
     try {
@@ -142,7 +145,7 @@ Rules:
       decoded = null;
     }
     if (decoded is! Map) {
-      throw const AiFailure('AI ka jawab samajh nahi aaya. Dobara try karo.');
+      throw const AiFailure('Could not read the AI reply. Please try again.');
     }
     return Bill.fromJson(Map<String, dynamic>.from(decoded),
         language: language);
@@ -153,7 +156,7 @@ Rules:
   /// Bill ka data system instruction mein de dete hain, phir user jo marzi poochay.
   ChatSession startBillChat(Bill bill) {
     final lang = languageNames[bill.language] ?? languageNames['roman'];
-    final model = FirebaseAI.googleAI().generativeModel(
+    final model = _ai.generativeModel(
       model: modelName,
       systemInstruction: Content.system('''
 You are "Bill Samjho", a friendly assistant for families in Karachi.
@@ -174,7 +177,7 @@ ${jsonEncode(bill.toJson())}
     final response = await chat.sendMessage(Content.text(question));
     final text = response.text?.trim();
     if (text == null || text.isEmpty) {
-      throw const AiFailure('AI ne koi jawab nahi diya. Dobara poocho.');
+      throw const AiFailure('The AI sent an empty reply. Ask again.');
     }
     return text;
   }
@@ -193,21 +196,28 @@ ${jsonEncode(bill.toJson())}
   /// Error ko user ke samajhne wale message mein badalta hai.
   static String friendlyError(Object e) {
     if (e is AiFailure) return e.message;
+    final msg = e.toString();
+    if (msg.contains('App Check')) {
+      return 'App Check blocked this request. Register your debug token in '
+          'Firebase console (App Check → Apps → Manage debug tokens) and '
+          'restart the app.';
+    }
     if (e is QuotaExceeded) {
-      return 'AI ki free limit abhi khatam hai. Thori der baad try karo.';
+      return 'The free AI limit is used up for now. Try again in a minute.';
     }
     if (e is ServiceApiNotEnabled) {
-      return 'Firebase console mein "AI Logic" (Gemini Developer API) enable karo.';
+      return 'Turn on AI Logic (Gemini Developer API) in Firebase console.';
     }
     if (e is InvalidApiKey) {
-      return 'Firebase API key ghalat hai. "flutterfire configure" dobara chalao.';
+      return 'The Firebase API key is invalid. Run "flutterfire configure" again.';
     }
     if (e is FirebaseAIException) return 'AI error: ${e.message}';
-    final msg = e.toString();
-    if (msg.contains('SocketException') || msg.contains('Failed host lookup')) {
-      return 'Internet connection check karo.';
+    if (msg.contains('SocketException') ||
+        msg.contains('Failed host lookup') ||
+        msg.contains('XMLHttpRequest')) {
+      return 'No internet connection. Check your network and try again.';
     }
-    return 'Kuch ghalat ho gaya: $msg';
+    return 'Something went wrong: $msg';
   }
 }
 

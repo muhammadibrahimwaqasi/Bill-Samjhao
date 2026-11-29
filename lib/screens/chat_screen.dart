@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/bill.dart';
 import '../services/ai_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/format.dart';
 
 /// Bill ke baare mein AI se sawal-jawab.
@@ -28,10 +29,10 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _thinking = false;
 
   static const _suggestions = [
-    'Ye bill itna zyada kyun hai?',
-    'Har charge ka matlab samjhao',
-    'Agle mahine bachat kaise karun?',
-    'Late pay kiya to kitna lagega?',
+    'Why is this bill so high?',
+    'Explain every charge simply',
+    'How can I pay less next month?',
+    'What happens if I pay late?',
   ];
 
   @override
@@ -77,89 +78,153 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dir = textDirFor(widget.bill.language);
-
+    final b = widget.bill;
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.bill.company} - AI se poocho')),
-      body: Column(
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Ask about this bill',
+                style: AppText.font(
+                    size: 18, weight: FontWeight.w700, color: AppColors.ink)),
+            Text(
+              '${b.company}, ${formatMonth(b.billMonth)}, ${formatRs(b.amountDue)}',
+              style: AppText.font(size: 13, color: AppColors.muted),
+            ),
+          ],
+        ),
+      ),
+      body: SafeArea(
+        child: Constrained(
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  children: [
+                    const _Bubble(
+                      fromUser: false,
+                      language: 'english',
+                      text: 'I have read your bill. Ask me anything about it, '
+                          'or pick a question below.',
+                    ),
+                    if (_messages.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final s in _suggestions)
+                              ActionChip(
+                                label: Text(s),
+                                labelStyle: AppText.font(
+                                    size: 14,
+                                    weight: FontWeight.w600,
+                                    color: AppColors.ink),
+                                backgroundColor: AppColors.surface,
+                                side: const BorderSide(color: AppColors.line),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(99)),
+                                onPressed: () => _send(s),
+                              ),
+                          ],
+                        ),
+                      ),
+                    for (final m in _messages)
+                      _Bubble(
+                        fromUser: m.fromUser,
+                        text: m.text,
+                        language: m.fromUser ? 'english' : b.language,
+                      ),
+                    if (_thinking)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Row(
+                          children: [
+                            const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            const SizedBox(width: 10),
+                            Text('Thinking…',
+                                style: AppText.font(
+                                    size: 14, color: AppColors.muted)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              _InputBar(
+                controller: _input,
+                enabled: !_thinking,
+                onSend: _send,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InputBar extends StatelessWidget {
+  final TextEditingController controller;
+  final bool enabled;
+  final void Function(String) onSend;
+
+  const _InputBar({
+    required this.controller,
+    required this.enabled,
+    required this.onSend,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 10, 12),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.line)),
+      ),
+      child: Row(
         children: [
           Expanded(
-            child: ListView(
-              controller: _scroll,
-              padding: const EdgeInsets.all(16),
-              children: [
-                const _Bubble(
-                  fromUser: false,
-                  text: 'Assalam-o-Alaikum! Is bill ke baare mein kuch bhi '
-                      'poocho. Neeche diye sawal bhi try kar sakte ho.',
+            child: TextField(
+              controller: controller,
+              minLines: 1,
+              maxLines: 4,
+              textInputAction: TextInputAction.send,
+              onSubmitted: onSend,
+              style: AppText.font(size: 15, color: AppColors.ink),
+              decoration: InputDecoration(
+                hintText: 'Type your question',
+                hintStyle: AppText.font(size: 15, color: AppColors.muted),
+                filled: true,
+                fillColor: AppColors.paper,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide.none,
                 ),
-                if (_messages.isEmpty)
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      for (final s in _suggestions)
-                        ActionChip(label: Text(s), onPressed: () => _send(s)),
-                    ],
-                  ),
-                for (final m in _messages)
-                  _Bubble(
-                    fromUser: m.fromUser,
-                    text: m.text,
-                    dir: m.fromUser ? TextDirection.ltr : dir,
-                  ),
-                if (_thinking)
-                  const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2)),
-                        SizedBox(width: 8),
-                        Text('AI soch raha hai...'),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 8, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _input,
-                      minLines: 1,
-                      maxLines: 4,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: _send,
-                      decoration: InputDecoration(
-                        hintText: 'Apna sawal likho...',
-                        filled: true,
-                        fillColor: scheme.surfaceContainerHighest,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: BorderSide.none,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 10),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton.filled(
-                    onPressed: _thinking ? null : () => _send(_input.text),
-                    icon: const Icon(Icons.send),
-                  ),
-                ],
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
               ),
             ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filled(
+            style: IconButton.styleFrom(
+              backgroundColor: AppColors.ink,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(48, 48),
+            ),
+            tooltip: 'Send',
+            onPressed: enabled ? () => onSend(controller.text) : null,
+            icon: const Icon(Icons.arrow_upward_rounded),
           ),
         ],
       ),
@@ -170,35 +235,38 @@ class _ChatScreenState extends State<ChatScreen> {
 class _Bubble extends StatelessWidget {
   final bool fromUser;
   final String text;
-  final TextDirection dir;
+  final String language;
 
   const _Bubble({
     required this.fromUser,
     required this.text,
-    this.dir = TextDirection.ltr,
+    required this.language,
   });
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    const r = Radius.circular(20);
     return Align(
       alignment: fromUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        constraints: BoxConstraints(
-            maxWidth: MediaQuery.sizeOf(context).width * 0.8),
+        margin: const EdgeInsets.symmetric(vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        constraints:
+            BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.8),
         decoration: BoxDecoration(
-          color: fromUser ? scheme.primary : scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Text(
-          text,
-          textDirection: dir,
-          style: TextStyle(
-            color: fromUser ? scheme.onPrimary : scheme.onSurface,
-            height: 1.35,
+          color: fromUser ? AppColors.ink : AppColors.surface,
+          border: fromUser ? null : Border.all(color: AppColors.line),
+          borderRadius: BorderRadius.only(
+            topLeft: r,
+            topRight: r,
+            bottomLeft: fromUser ? r : const Radius.circular(6),
+            bottomRight: fromUser ? const Radius.circular(6) : r,
           ),
+        ),
+        child: AiText(
+          text,
+          language: language,
+          color: fromUser ? Colors.white : AppColors.ink,
         ),
       ),
     );

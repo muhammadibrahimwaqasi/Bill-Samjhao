@@ -3,11 +3,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/bill.dart';
 import '../services/bill_repository.dart';
+import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/bar_trend_chart.dart';
+import '../widgets/due_meter.dart';
 import 'chat_screen.dart';
 
-/// AI ka result: amount, last date, "kyun zyada aaya", charges, tips, chart.
+/// AI ka result: amount, last date, "kyun itna aaya", charges, tips, chart.
 class BillDetailScreen extends StatefulWidget {
   final Bill bill;
   final bool saved;
@@ -35,9 +37,9 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
         _bill = saved;
         _saved = true;
       });
-      _toast('Bill save ho gaya');
+      _toast('Bill saved');
     } catch (e) {
-      if (mounted) _toast('Save nahi hua: $e');
+      if (mounted) _toast('Could not save the bill: $e');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -49,13 +51,16 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Bill delete karein?'),
-        content: const Text('Ye bill history se hat jayega.'),
+        title: const Text('Delete this bill?'),
+        content: const Text('It will be removed from your bill history.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Nahi')),
+              child: const Text('Keep')),
           FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.danger,
+                  minimumSize: const Size(0, 44)),
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Delete')),
         ],
@@ -66,25 +71,23 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
       await BillRepository.instance.delete(id);
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
-      if (mounted) _toast('Delete nahi hua: $e');
+      if (mounted) _toast('Could not delete the bill: $e');
     }
   }
 
   Future<void> _open(Uri? uri) async {
     if (uri == null) return;
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!ok && mounted) _toast('Link nahi khul saka');
+    if (!ok && mounted) _toast('Could not open the link');
   }
 
-  void _openChat() {
-    Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => ChatScreen(bill: _bill)));
-  }
+  void _openChat() => Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => ChatScreen(bill: _bill)));
 
   @override
   Widget build(BuildContext context) {
     final b = _bill;
-    final dir = textDirFor(b.language);
+    final reminder = calendarReminderUri(b);
 
     return Scaffold(
       appBar: AppBar(
@@ -92,257 +95,374 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
         actions: [
           if (_saved && b.id != null)
             IconButton(
-              tooltip: 'Delete',
-              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Delete bill',
+              icon: const Icon(Icons.delete_outline_rounded),
               onPressed: _delete,
             ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [
-          _HeaderCard(bill: b),
-          const SizedBox(height: 8),
-
-          // ---------- Buttons ----------
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+      body: SafeArea(
+        child: Constrained(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
             children: [
-              if (!_saved)
-                FilledButton.icon(
-                  onPressed: _saving ? null : _save,
-                  icon: _saving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.save_alt),
-                  label: const Text('Save karo'),
+              _Hero(bill: b),
+              const SizedBox(height: 12),
+
+              // ---------- Actions ----------
+              Panel(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  children: [
+                    _Action(
+                      icon: _saved
+                          ? Icons.check_circle_rounded
+                          : Icons.bookmark_add_rounded,
+                      label: _saved ? 'Saved' : 'Save',
+                      busy: _saving,
+                      onTap: (_saved || _saving) ? null : _save,
+                    ),
+                    _Action(
+                      icon: Icons.forum_rounded,
+                      label: 'Ask AI',
+                      highlight: true,
+                      onTap: _openChat,
+                    ),
+                    _Action(
+                      icon: Icons.alarm_add_rounded,
+                      label: 'Remind me',
+                      onTap: reminder == null ? null : () => _open(reminder),
+                    ),
+                    _Action(
+                      icon: Icons.ios_share_rounded,
+                      label: 'Share',
+                      onTap: () => _open(whatsappShareUri(b)),
+                    ),
+                  ],
                 ),
-              FilledButton.tonalIcon(
-                onPressed: _openChat,
-                icon: const Icon(Icons.chat_bubble_outline),
-                label: const Text('AI se poocho'),
               ),
-              if (calendarReminderUri(b) != null)
-                OutlinedButton.icon(
-                  onPressed: () => _open(calendarReminderUri(b)),
-                  icon: const Icon(Icons.alarm_add),
-                  label: const Text('Reminder lagao'),
+
+              // ---------- Warnings ----------
+              if (b.warnings.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Panel(
+                  color: AppColors.dangerSoft,
+                  borderColor: const Color(0xFFF5C2C2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.warning_amber_rounded,
+                              color: AppColors.danger),
+                          const SizedBox(width: 8),
+                          Text('Needs attention',
+                              style: AppText.font(
+                                  size: 16,
+                                  weight: FontWeight.w700,
+                                  color: AppColors.danger)),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      for (final w in b.warnings)
+                        _Point(text: w, language: b.language),
+                    ],
+                  ),
                 ),
-              OutlinedButton.icon(
-                onPressed: () => _open(whatsappShareUri(b)),
-                icon: const Icon(Icons.share),
-                label: const Text('WhatsApp'),
+              ],
+
+              // ---------- Summary ----------
+              if (b.summary.isNotEmpty)
+                Section(
+                  title: 'In short',
+                  icon: Icons.auto_awesome_rounded,
+                  child: AiText(b.summary, language: b.language, size: 17),
+                ),
+
+              // ---------- Why ----------
+              if (b.reasons.isNotEmpty)
+                Section(
+                  title: 'Why this amount',
+                  icon: Icons.help_outline_rounded,
+                  child: Column(
+                    children: [
+                      for (final r in b.reasons)
+                        _Point(text: r, language: b.language),
+                    ],
+                  ),
+                ),
+
+              // ---------- Usage history ----------
+              if (b.history.length >= 2)
+                Section(
+                  title: 'Usage history',
+                  icon: Icons.bar_chart_rounded,
+                  child: BarTrendChart(
+                    labels: b.history.map((h) => h.month).toList(),
+                    values: b.history.map((h) => h.units ?? 0).toList(),
+                    valueText: (v) => '${formatNum(v)} ${b.unitLabel}',
+                  ),
+                ),
+
+              // ---------- Charges ----------
+              if (b.charges.isNotEmpty)
+                Section(
+                  title: 'Charges on this bill',
+                  icon: Icons.receipt_long_rounded,
+                  child: Column(
+                    children: [
+                      for (final c in b.charges) ...[
+                        _ChargeRow(charge: c, language: b.language),
+                        const Divider(),
+                      ],
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text('Amount due',
+                                  style: AppText.font(
+                                      size: 16,
+                                      weight: FontWeight.w700,
+                                      color: AppColors.ink)),
+                            ),
+                            Text(formatRs(b.amountDue),
+                                style: AppText.font(
+                                    size: 16,
+                                    weight: FontWeight.w800,
+                                    color: AppColors.ink)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+              // ---------- Tips ----------
+              if (b.tips.isNotEmpty)
+                Section(
+                  title: 'Ways to save',
+                  icon: Icons.lightbulb_outline_rounded,
+                  child: Column(
+                    children: [
+                      for (final t in b.tips)
+                        _Point(
+                          text: t,
+                          language: b.language,
+                          icon: Icons.eco_rounded,
+                        ),
+                    ],
+                  ),
+                ),
+
+              const SizedBox(height: 18),
+              Text(
+                'AI can make mistakes. Check the amount and due date on the '
+                'paper bill before you pay.',
+                textAlign: TextAlign.center,
+                style: AppText.font(size: 12, color: AppColors.muted),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
 
-          // ---------- Warnings ----------
-          if (b.warnings.isNotEmpty)
-            _Section(
-              icon: Icons.warning_amber_rounded,
-              title: 'Dhyan dein!',
-              color: Theme.of(context).colorScheme.errorContainer,
-              child: _Bullets(items: b.warnings, dir: dir),
-            ),
+// ---------------------------------------------------------------------------
 
-          // ---------- Summary ----------
-          if (b.summary.isNotEmpty)
-            _Section(
-              icon: Icons.auto_awesome,
-              title: 'Seedhi baat',
-              child: Text(b.summary,
-                  textDirection: dir, style: const TextStyle(height: 1.4)),
-            ),
+class _Hero extends StatelessWidget {
+  final Bill bill;
+  const _Hero({required this.bill});
 
-          // ---------- Kyun ----------
-          if (b.reasons.isNotEmpty)
-            _Section(
-              icon: Icons.help_outline,
-              title: 'Bill itna kyun aaya?',
-              child: _Bullets(items: b.reasons, dir: dir),
-            ),
-
-          // ---------- History chart ----------
-          if (b.history.length >= 2)
-            _Section(
-              icon: Icons.bar_chart,
-              title: 'Pichle mahinon ke ${b.unitLabel}',
-              child: BarTrendChart(
-                labels: b.history.map((h) => h.month).toList(),
-                values: b.history.map((h) => h.units ?? 0).toList(),
-                valueText: (v) => '${formatNum(v)} ${b.unitLabel}',
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
+      decoration: BoxDecoration(
+        color: AppColors.ink,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(billIcon(bill.billType), color: AppColors.volt, size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${billTypeLabel(bill.billType)}, '
+                  '${formatMonth(bill.billMonth, long: true)}',
+                  style: AppText.font(
+                      size: 15,
+                      weight: FontWeight.w600,
+                      color: Colors.white.withValues(alpha: 0.85)),
+                ),
               ),
-            ),
-
-          // ---------- Charges ----------
-          if (b.charges.isNotEmpty)
-            _Section(
-              icon: Icons.receipt_long,
-              title: 'Bill mein kya kya laga',
-              child: Column(
-                children: [
-                  for (final c in b.charges)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(c.name,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w600)),
-                                if (c.explanation.isNotEmpty)
-                                  Text(
-                                    c.explanation,
-                                    textDirection: dir,
-                                    style:
-                                        Theme.of(context).textTheme.bodySmall,
-                                  ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(formatRs(c.amount)),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-
-          // ---------- Tips ----------
-          if (b.tips.isNotEmpty)
-            _Section(
-              icon: Icons.lightbulb_outline,
-              title: 'Bachat ke tips',
-              child: _Bullets(items: b.tips, dir: dir),
-            ),
-
-          const SizedBox(height: 12),
-          Text(
-            'AI ghalti kar sakta hai. Asal amount aur date hamesha bill par '
-            'check kar lein.',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall,
+            ],
           ),
+          const SizedBox(height: 20),
+          Text('Amount due',
+              style: AppText.font(
+                  size: 14, color: Colors.white.withValues(alpha: 0.7))),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatRs(bill.amountDue),
+              style: AppText.font(
+                size: 50,
+                weight: FontWeight.w800,
+                color: Colors.white,
+                letterSpacing: -1.8,
+                height: 1.1,
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          DueMeter(dueDate: bill.dueDate),
+          if (bill.units != null || bill.amountAfterDueDate != null) ...[
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                if (bill.units != null)
+                  Expanded(
+                    child: _HeroStat(
+                      value: formatNum(bill.units),
+                      label: bill.unitLabel,
+                    ),
+                  ),
+                if (bill.units != null && bill.amountAfterDueDate != null)
+                  const SizedBox(width: 10),
+                if (bill.amountAfterDueDate != null)
+                  Expanded(
+                    child: _HeroStat(
+                      value: formatRs(bill.amountAfterDueDate),
+                      label: 'after due date',
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _HeaderCard extends StatelessWidget {
-  final Bill bill;
-  const _HeaderCard({required this.bill});
+class _HeroStat extends StatelessWidget {
+  final String value;
+  final String label;
+  const _HeroStat({required this.value, required this.label});
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final days = daysLeft(bill.dueDate);
-    final urgent = days != null && days <= 2;
-
-    return Card(
-      color: scheme.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(14),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(billIcon(bill.billType), color: scheme.onPrimaryContainer),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '${bill.company}  ${formatMonth(bill.billMonth)}',
-                    style: text.titleMedium
-                        ?.copyWith(color: scheme.onPrimaryContainer),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              formatRs(bill.amountDue),
-              style: text.displaySmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: scheme.onPrimaryContainer,
-              ),
-            ),
-            Text('Last date tak jama karwana hai',
-                style: TextStyle(color: scheme.onPrimaryContainer)),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (bill.dueDate != null)
-                  Chip(
-                    avatar: Icon(Icons.event,
-                        size: 18, color: urgent ? scheme.error : null),
-                    label: Text(
-                        '${formatDate(bill.dueDate)} • ${dueText(bill.dueDate)}'),
-                  ),
-                if (bill.units != null)
-                  Chip(
-                    avatar: const Icon(Icons.speed, size: 18),
-                    label: Text('${formatNum(bill.units)} ${bill.unitLabel}'),
-                  ),
-                if (bill.amountAfterDueDate != null)
-                  Chip(
-                    avatar: const Icon(Icons.trending_up, size: 18),
-                    label: Text(
-                        'Baad mein: ${formatRs(bill.amountAfterDueDate)}'),
-                  ),
-              ],
-            ),
+            Text(value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.font(
+                    size: 18, weight: FontWeight.w700, color: Colors.white)),
+            Text(label,
+                style: AppText.font(
+                    size: 13, color: Colors.white.withValues(alpha: 0.7))),
           ],
         ),
-      ),
-    );
-  }
+      );
 }
 
-class _Section extends StatelessWidget {
+class _Action extends StatelessWidget {
   final IconData icon;
-  final String title;
-  final Widget child;
-  final Color? color;
+  final String label;
+  final VoidCallback? onTap;
+  final bool highlight;
+  final bool busy;
 
-  const _Section({
+  const _Action({
     required this.icon,
-    required this.title,
-    required this.child,
-    this.color,
+    required this.label,
+    required this.onTap,
+    this.highlight = false,
+    this.busy = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      color: color ?? scheme.surfaceContainerHighest,
-      margin: const EdgeInsets.only(top: 12),
+    final enabled = onTap != null;
+    final bg = highlight ? AppColors.volt : AppColors.paper;
+    final fg = enabled || busy ? AppColors.ink : AppColors.muted;
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+                child: busy
+                    ? const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(icon, color: fg),
+              ),
+              const SizedBox(height: 6),
+              Text(label,
+                  style: AppText.font(
+                      size: 13, weight: FontWeight.w600, color: fg)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ek bullet point (reasons, tips, warnings). Urdu ho to right-to-left.
+class _Point extends StatelessWidget {
+  final String text;
+  final String language;
+  final IconData? icon;
+
+  const _Point({required this.text, required this.language, this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: textDirFor(language),
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(icon, size: 20, color: scheme.primary),
-                const SizedBox(width: 8),
-                Text(title, style: Theme.of(context).textTheme.titleMedium),
-              ],
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: icon != null
+                  ? Icon(icon, size: 18, color: AppColors.inkSoft)
+                  : Container(
+                      width: 4,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        color: AppColors.volt,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
             ),
-            const SizedBox(height: 10),
-            child,
+            const SizedBox(width: 12),
+            Expanded(child: AiText(text, language: language)),
           ],
         ),
       ),
@@ -350,24 +470,44 @@ class _Section extends StatelessWidget {
   }
 }
 
-class _Bullets extends StatelessWidget {
-  final List<String> items;
-  final TextDirection dir;
-
-  const _Bullets({required this.items, required this.dir});
+class _ChargeRow extends StatelessWidget {
+  final ChargeItem charge;
+  final String language;
+  const _ChargeRow({required this.charge, required this.language});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final item in items)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Text('•  $item',
-                textDirection: dir, style: const TextStyle(height: 1.4)),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(charge.name,
+                    style: AppText.font(
+                        size: 15,
+                        weight: FontWeight.w600,
+                        color: AppColors.ink)),
+                if (charge.explanation.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  SizedBox(
+                    width: double.infinity,
+                    child: AiText(charge.explanation,
+                        language: language, size: 13, color: AppColors.muted),
+                  ),
+                ],
+              ],
+            ),
           ),
-      ],
+          const SizedBox(width: 14),
+          Text(formatRs(charge.amount),
+              style: AppText.font(
+                  size: 15, weight: FontWeight.w600, color: AppColors.ink)),
+        ],
+      ),
     );
   }
 }
