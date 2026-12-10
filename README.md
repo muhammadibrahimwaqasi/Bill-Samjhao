@@ -1,83 +1,82 @@
 # Bill Samjho 📄⚡
 
-K-Electric, SSGC ya kisi bhi utility bill ki **photo lo**, aur AI (Gemini) usay
-**English / Roman Urdu / اردو** mein aasan zabaan mein samjha deta hai.
-App ka UI English mein hai; AI ki explanation ki zabaan scan screen pe chuni jaati hai.
+Snap a **photo** of a K-Electric, SSGC, or any utility bill, and AI (Gemini) explains it in **plain language** — English, Roman Urdu, or اردو.
+The app's UI is in English; the language of the AI explanation is chosen on the scan screen.
 
-- Kitna amount hai, last date kab hai, aur kitne din baqi hain
-- **Bill itna kyun aaya?** (units, slab, FPA, taxes, arrears)
-- Har charge ka matlab
-- Pichle mahinon ke units ka **chart**
-- **Bachat ke tips**
-- **AI se poocho**: bill ke baare mein chat
-- Google Calendar mein **reminder** aur **WhatsApp** pe share
-- Firestore mein history, aur home screen pe bijli ke kharche ka chart
+- How much is due, what the due date is, and how many days are left
+- **Why is the bill this high?** (units, slab, FPA, taxes, arrears)
+- The meaning of every charge
+- A **chart** of units from previous months
+- **Saving tips**
+- **Ask AI**: chat about the bill
+- A **reminder** in Google Calendar and **share** on WhatsApp
+- History in Firestore, plus a chart of electricity spending on the home screen
 
 **Stack:** Flutter, Firebase AI Logic (`firebase_ai` + Gemini), Firebase App Check, Cloud Firestore, Firebase Anonymous Auth, Google Fonts
 
 ---
 
-## Setup (pehli dafa ~15 minute)
+## Setup (first time ~15 minutes)
 
-### 0. Zaroori cheezein
+### 0. Prerequisites
 ```bash
-flutter upgrade                       # Flutter 3.44 ya naya (3.50 pe test kiya)
+flutter upgrade                       # Flutter 3.44 or newer (tested on 3.50)
 npm install -g firebase-tools         # Firebase CLI
 firebase login
 dart pub global activate flutterfire_cli
 ```
 
-### 1. Code download karo
+### 1. Download the code
 ```bash
 git clone https://github.com/muhammadibrahimwaqasi/Bill-Samjhao.git
 cd Bill-Samjhao
 ```
-> `android/`, `ios/` aur `web/` folders repo mein shamil hain, `flutter create` ki zaroorat nahi.
+> The `android/`, `ios/`, and `web/` folders are included in the repo, so you do not need to run `flutter create`.
 
-### 2. Packages aur config file
+### 2. Packages and config file
 ```bash
 flutter pub get
 cp lib/config.example.dart lib/config.dart     # Windows cmd: copy lib\config.example.dart lib\config.dart
 ```
-> `lib/config.dart` git mein nahi hai (us mein secret token jaata hai). Is ke baghair app compile nahi hogi.
+> `lib/config.dart` is not in git (it holds a secret token). The app will not compile without it.
 
 ### 3. Firebase project
-[console.firebase.google.com](https://console.firebase.google.com) pe naya project banao (free Spark plan chalega), phir:
+Create a new project at [console.firebase.google.com](https://console.firebase.google.com) (the free Spark plan works), then:
 
-1. **AI Logic** → *Get started* → **Gemini Developer API** select karo
-2. **Firestore Database** → *Create database* → phir **Rules** tab mein `firestore.rules` file ka content paste karke *Publish*
-3. **Authentication** → *Get started* → *Sign-in method* → **Anonymous** ON
+1. **AI Logic** → *Get started* → select **Gemini Developer API**
+2. **Firestore Database** → *Create database* → then in the **Rules** tab paste the contents of `firestore.rules` and click *Publish*
+3. **Authentication** → *Get started* → *Sign-in method* → turn **Anonymous** ON
 
-### 4. App ko Firebase se jorna
+### 4. Connect the app to Firebase
 ```bash
 flutterfire configure
 ```
-Apna project chuno, platforms mein Android, Web (aur iOS agar chahiye) select karo.
-Ye `lib/firebase_options.dart` aur `google-services.json` khud bana dega.
-> Repo mein jo `firebase_options.dart` hai wo original project ka hai. Apne Firebase project ke liye ye step zaroor chalao, wo file overwrite ho jaayegi.
+Choose your project and select Android, Web (and iOS if needed) under platforms.
+This will generate `lib/firebase_options.dart` and `google-services.json` for you.
+> The `firebase_options.dart` in the repo belongs to the original project. Run this step for your own Firebase project and it will overwrite that file.
 
-### 5. App Check (zaroori — iske bina AI "App Check token is invalid" deta hai)
-Nov 2026 se Firebase AI Logic sirf App Check wali requests leta hai. Lab/demo ke liye **debug token**:
+### 5. App Check (required — without it AI returns "App Check token is invalid")
+Since Nov 2026, Firebase AI Logic only accepts requests with App Check. For a lab/demo, use a **debug token**:
 
 1. Firebase console → **App Check** → **Apps** tab
-2. **web app** ki row → ⋮ → **Manage debug tokens** → **Add debug token** → **Generate token** → naam `dev` → **Save**. Token copy kar lo.
-3. **android app** ki row pe bhi yahi karo, lekin *Generate* ki jagah **wahi token paste** karo.
-4. `lib/config.dart` mein `PASTE_DEBUG_TOKEN_HERE` ki jagah token paste karo.
+2. **web app** row → ⋮ → **Manage debug tokens** → **Add debug token** → **Generate token** → name it `dev` → **Save**. Copy the token.
+3. Do the same for the **android app** row, but instead of *Generate*, **paste the same token**.
+4. In `lib/config.dart`, replace `PASTE_DEBUG_TOKEN_HERE` with the token.
 
-> Token secret hai. `config.dart` `.gitignore` mein hai, is liye GitHub pe nahi jaata. Placeholder chhor do to app khud ek token bana kar print karti hai (Chrome: F12 → Console), wo console mein register kar do.
+> The token is a secret. `config.dart` is in `.gitignore`, so it never reaches GitHub. If you leave the placeholder, the app generates a token itself and prints it (Chrome: F12 → Console); register that in the console.
 
-### 6. Chalao
+### 6. Run
 ```bash
 flutter run -d chrome     # web
 flutter run               # Android phone/emulator
 ```
 
-**iOS pe chalana hai?** `ios/Runner/Info.plist` mein ye do keys add karo, warna camera nahi khulega:
+**Running on iOS?** Add these two keys to `ios/Runner/Info.plist`, otherwise the camera will not open:
 ```xml
 <key>NSCameraUsageDescription</key>
-<string>Bill ki photo lene ke liye</string>
+<string>To take a photo of the bill</string>
 <key>NSPhotoLibraryUsageDescription</key>
-<string>Gallery se bill chunne ke liye</string>
+<string>To pick a bill from the gallery</string>
 ```
 
 ---
@@ -87,57 +86,47 @@ flutter run               # Android phone/emulator
 ```
 lib/
 ├── main.dart                    Firebase + App Check init
-├── config.dart                  App Check debug token (git mein nahi)
-├── config.example.dart          config.dart ka template
+├── config.dart                  App Check debug token (not in git)
+├── config.example.dart          Template for config.dart
 ├── theme/app_theme.dart         Colors, fonts, Panel/Section/AiText widgets
-├── models/bill.dart             Bill ka data model (fromJson / toJson)
+├── models/bill.dart             Bill data model (fromJson / toJson)
 ├── services/
-│   ├── ai_service.dart          Gemini: photo → JSON, aur bill chat
+│   ├── ai_service.dart          Gemini: photo → JSON, and bill chat
 │   └── bill_repository.dart     Firestore save/load/delete + anonymous login
 ├── screens/
-│   ├── home_screen.dart         Saved bills + kharche ka chart
-│   ├── scan_screen.dart         Camera/gallery + zabaan + "Explain my bill"
-│   ├── bill_detail_screen.dart  Result: amount, kyun, charges, tips, chart
-│   └── chat_screen.dart         AI se sawal-jawab
+│   ├── home_screen.dart         Saved bills + spending chart
+│   ├── scan_screen.dart         Camera/gallery + language + "Explain my bill"
+│   ├── bill_detail_screen.dart  Result: amount, why, charges, tips, chart
+│   └── chat_screen.dart         AI question & answer
 ├── widgets/bar_trend_chart.dart fl_chart bar chart
-├── widgets/due_meter.dart       Last date ka "fuse" meter
+├── widgets/due_meter.dart       "Fuse" meter for the due date
 └── utils/format.dart            Rs format, dates, Calendar/WhatsApp links
-test/widget_test.dart            Model + formatting ke unit tests
+test/widget_test.dart            Unit tests for the model + formatting
 ```
 
-Tests chalane ke liye: `flutter test` (is ke liye Firebase ki zaroorat nahi)
+To run the tests: `flutter test` (no Firebase needed)
 
 ---
 
-## Viva ke liye points
-
-1. **Multimodal AI:** Image aur text dono ek saath Gemini ko jaate hain (`Content.multi([TextPart, InlineDataPart])`).
-2. **Structured output:** `responseSchema` se AI ko majboor kiya ke wo sirf fixed JSON shape mein jawab de, is liye app usay seedha model class mein parse kar leti hai (`ai_service.dart`).
-3. **Hallucination se bachao:** Prompt mein likha hai ke number invent nahi karna, aur jo nazar na aaye wo `null` ho. App bhi user ko warning deti hai ke asal bill check karein.
-4. **Context ke saath chat:** Bill ka JSON *system instruction* mein jaata hai, is liye chat ko pata hota hai ke kis bill ki baat ho rahi hai.
-5. **Security:** Anonymous Auth + Firestore rules, taake har user sirf apna data dekh sake (`users/{uid}/bills`). AI requests **App Check** (limited-use tokens) se protected hain, taake koi aur hamari Gemini quota churi na kar sake.
-6. **API key app mein nahi:** Firebase AI Logic proxy ka kaam karta hai, is liye Gemini ki key code mein nahi likhni parti.
-7. **Error handling:** Quota khatam ho, internet na ho, ya photo bill na ho, har case mein user ko English mein saaf message milta hai.
-
-### Aage kya add ho sakta hai
-- Local push notification se reminder (`flutter_local_notifications`)
-- Mahine ke end pe agle bill ka AI se andaza
-- Bill ki photo Firebase Storage mein save karna
+### What could be added next
+- Local push notifications for reminders (`flutter_local_notifications`)
+- AI estimate of the next bill at month end
+- Save bill photos to Firebase Storage
 
 ---
 
-## Masle aur hal
+## Problems and solutions
 
-| Masla | Hal |
+| Problem | Solution |
 |---|---|
-| `config.dart` not found / `appCheckDebugToken` undefined | Step 2: `config.example.dart` ko `config.dart` mein copy karo |
-| `Firebase abhi configure nahi hua` | Step 4 (`flutterfire configure`) chalao |
-| "App Check blocked this request" / `App Check token is invalid` | Step 5 dobara dekho: token dono apps (web + android) pe add hai? `config.dart` mein paste hai? App restart karo |
-| "AI Logic enable karo" wala error | Console → AI Logic → Gemini Developer API |
-| "Login nahi ho saka" | Authentication mein Anonymous ON karo, internet check karo |
-| `PERMISSION_DENIED` (Firestore) | `firestore.rules` publish karo |
-| "AI ki free limit khatam" | 1-2 minute ruko, free tier ki limit hai |
-| Model ka error | `lib/services/ai_service.dart` mein `modelName` badal kar naya Gemini Flash model likho |
-| Package version ka error | `flutter upgrade`, phir `flutter pub upgrade` |
+| `config.dart` not found / `appCheckDebugToken` undefined | Step 2: copy `config.example.dart` to `config.dart` |
+| `Firebase has not been configured` | Run Step 4 (`flutterfire configure`) |
+| "App Check blocked this request" / `App Check token is invalid` | Re-check Step 5: is the token added to both apps (web + android)? Is it pasted in `config.dart`? Restart the app |
+| "Turn on AI Logic" error | Console → AI Logic → Gemini Developer API |
+| "Could not sign in" | Turn Anonymous ON in Authentication, check your internet |
+| `PERMISSION_DENIED` (Firestore) | Publish `firestore.rules` |
+| "Today's free AI limit is used up" | Wait 1–2 minutes; this is the free tier limit |
+| Model error | In `lib/services/ai_service.dart`, change `modelName` to another Gemini Flash model |
+| Package version error | `flutter upgrade`, then `flutter pub upgrade` |
 
-**Demo tip:** Lab mein ghar ka asal bill ya us ki saaf photo saath le jao. Pehle se 2-3 bills save kar lo taake home screen pe chart nazar aaye.
+**Demo tip:** Take a real household bill or a clear photo of one to the lab. Save 2–3 bills in advance so the chart appears on the home screen.
